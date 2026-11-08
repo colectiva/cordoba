@@ -1,0 +1,62 @@
+package com.colectiva.app.database.local
+
+import androidx.room.Entity
+import androidx.room.PrimaryKey
+import com.colectiva.app.models.classic.DockDto
+import com.colectiva.app.models.classic.DockType
+import java.util.Date
+
+@Entity(tableName = "docks")
+data class DockEntity(
+    @PrimaryKey val id: Int,
+    val name: String,
+    val latitude: Double,
+    val longitude: Double,
+    val distance: Double?,
+    val viaId: Int?,
+    val viaName: String?,
+    val createdAt: Long,
+    val updatedAt: Long,
+    val type: String,
+    val savedAt: Long,
+    val lastRetrieved: Long?
+) {
+    fun toDto(bookmarked: Boolean) = DockDto(
+        id = id,
+        name = name,
+        latitude = latitude,
+        longitude = longitude,
+        distance = distance,
+        viaId = viaId,
+        createdAt = Date(createdAt),
+        updatedAt = Date(updatedAt),
+        type = DockType.valueOf(type),
+        savedAt = Date(savedAt),
+        lastRetrieved = lastRetrieved?.let(::Date),
+        isBookmarked = bookmarked,
+        isFromLocal = true
+    ).also { it.viaNameCache = viaName }
+
+    companion object {
+        fun fromDto(dto: DockDto) = DockEntity(
+            id = dto.id,
+            name = dto.name,
+            latitude = dto.latitude,
+            longitude = dto.longitude,
+            distance = dto.distance,
+            viaId = dto.viaId ?: dto.via?.id,
+            viaName = dto.via?.name ?: dto.viaNameCache,
+            createdAt = dto.createdAt.time,
+            updatedAt = dto.updatedAt.time,
+            type = dto.type.name,
+            savedAt = Date().time,
+            lastRetrieved = dto.lastRetrieved?.time
+        )
+    }
+}
+
+@Entity(tableName = "bookmark_docks")
+data class DockBookmarkEntity(
+    @PrimaryKey val dockId: Int,
+    val bookmarkedAt: Long
+)
