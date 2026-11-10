@@ -29,6 +29,7 @@ import com.colectiva.app.views.screens.RouteScreen
 import com.colectiva.app.views.screens.ViaDetailScreen
 import com.colectiva.app.views.screens.ViasScreen
 import com.colectiva.app.views.screens.docks.TripQueryScreen
+import com.colectiva.app.views.screens.docks.TripScreen
 import kotlinx.coroutines.launch
 
 @Composable
@@ -52,6 +53,31 @@ fun CoreScreen() {
                 composable(Screen.TripQuery.route) {
                     TripQueryScreen(
                         onBack = { navController.popBackStack() },
+                        onContinue = { originId, destinationId, date, time ->
+                            navController.navigate(
+                                Screen.Trip(
+                                    originId = originId,
+                                    destinationId = destinationId,
+                                    date = date.toString(),
+                                    time = time.toString()
+                                ).route
+                            )
+                        },
+                        onOpenDockPicker = { key ->
+                            navController.navigate(Screen.DockPicker(key).route)
+                        }
+                    )
+                }
+                composable(
+                    route = Screen.Trip.routePattern,
+                    arguments = listOf(
+                        navArgument("originId") { type = NavType.IntType },
+                        navArgument("destinationId") { type = NavType.IntType },
+                        navArgument("date") { type = NavType.StringType },
+                        navArgument("time") { type = NavType.StringType }
+                    )
+                ) {
+                    TripScreen(
                         onOpenDockPicker = { key ->
                             navController.navigate(Screen.DockPicker(key).route)
                         }

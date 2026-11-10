@@ -128,8 +128,8 @@ private fun DockPropertiesList(
     val properties = buildList {
         add("Ubicación" to "${dock.latitude.toDMS(isLatitude = true)}, ${dock.longitude.toDMS(isLatitude = false)}")
         dock.distance?.let { add("Distancia" to dock.prettyDistance) }
-        add("Creado" to dateFormat.format(dock.createdAt))
-        add("Actualizado" to dateFormat.format(dock.updatedAt))
+        dock.createdAt?.let { add("Creado" to dateFormat.format(it)) }
+        dock.updatedAt?.let { add("Actualizado" to dateFormat.format(it)) }
         dock.savedAt?.let { add("Guardado localmente" to dateFormat.format(it)) }
         dock.lastRetrieved?.let { add("Última recuperación" to dateFormat.format(it)) }
         add("Origen" to if (dock.isFromLocal) "Este dispositivo" else "Internet")

@@ -62,8 +62,8 @@ private fun ViaPropertiesList(via: Via, modifier: Modifier = Modifier) {
     val properties = buildList {
         add("Nombre" to via.name)
         add("Categoría" to via.prettyCategory)
-        add("Creado" to dateFormat.format(via.createdAt))
-        add("Actualizado" to dateFormat.format(via.updatedAt))
+        via.createdAt?.let { add("Creado" to dateFormat.format(it)) }
+        via.updatedAt?.let { add("Actualizado" to dateFormat.format(it)) }
         via.lastRetrieved?.let { add("Última recuperación" to dateFormat.format(it)) }
         via.deletedAt?.let { add("Eliminado" to dateFormat.format(it)) }
         add("Origen" to if (via.isFromLocal) "Base de datos local" else "Internet")

@@ -1,5 +1,6 @@
 package com.colectiva.app.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -8,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material.icons.outlined.LocationOn
@@ -34,27 +36,38 @@ fun DualDockSelector(
     onOpenPicker: (String) -> Unit = {},
     onChange: (Dock, Dock) -> Unit = { _, _ -> }
 ) {
-    val iconModifier = Modifier.padding(10.dp).size(24.dp)
     Row(
-        modifier = Modifier
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-
+        // Columna izquierda: Iconos y línea conectora centrados verticalmente
         Column(
-            modifier = Modifier,
+            modifier = Modifier.padding(start = 12.dp, end = 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
         ) {
-
             Icon(
-                modifier = iconModifier,
+                modifier = Modifier.size(20.dp),
                 imageVector = Icons.Outlined.Stop,
-                contentDescription = "Origen"
+                contentDescription = "Origen",
+                tint = MaterialTheme.colorScheme.primary
             )
-
+            // Línea conectora punteada o sólida sutil entre origen y destino
+            Box(
+                modifier = Modifier
+                    .width(2.dp)
+                    .height(24.dp)
+                    .background(MaterialTheme.colorScheme.outlineVariant)
+            )
             Icon(
-                modifier = iconModifier,
+                modifier = Modifier.size(20.dp),
                 imageVector = Icons.Outlined.LocationOn,
-                contentDescription = "Destino"
+                contentDescription = "Destino",
+                tint = MaterialTheme.colorScheme.error
             )
         }
+
+        // Columna central: Los selectores de origen y destino
         Column(
             modifier = Modifier.weight(1f)
         ) {
@@ -70,7 +83,10 @@ fun DualDockSelector(
                 onOpenPicker = onOpenPicker,
                 showBorders = false
             )
-            HorizontalDivider(modifier = Modifier.fillMaxWidth())
+            HorizontalDivider(
+                modifier = Modifier.padding(horizontal = 8.dp),
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+            )
             DockSelector(
                 key = "trip-destination",
                 value = destination,
@@ -85,14 +101,13 @@ fun DualDockSelector(
             )
         }
 
+        // Columna derecha: Botón de intercambiar perfectamente centrado
         Column(
-            modifier = Modifier
-                .padding(horizontal=8.dp).height(90.dp),
+            modifier = Modifier.padding(horizontal = 4.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
             IconButton(
-                modifier= Modifier,
                 onClick = {
                     if (origin != null && destination != null) {
                         onChange(destination, origin)
@@ -109,13 +124,13 @@ fun DualDockSelector(
     }
 }
 
-@Composable @Preview
+@Composable
+@Preview
 fun DualDockSelector__Preview() {
-    val d1 = Dock(id = 12, name = "Rubí");
-    val d2 = Dock(id = 13, name = "Zafiro");
+    val d1 = Dock(id = 12, name = "Rubí")
+    val d2 = Dock(id = 13, name = "Zafiro")
     var dock1 by remember { mutableStateOf(d1) }
     var dock2 by remember { mutableStateOf(d2) }
-
 
     Box(
         modifier = Modifier.padding(8.dp)

@@ -8,6 +8,16 @@ sealed class Screen(val route: String) {
     object Routes : Screen("routes")
     object Branches : Screen("branches")
     object TripQuery : Screen("trip-query")
+    data class Trip(
+        val originId: Int,
+        val destinationId: Int,
+        val date: String,
+        val time: String
+    ) : Screen("trip/$originId/$destinationId/$date/$time") {
+        companion object {
+            const val routePattern = "trip/{originId}/{destinationId}/{date}/{time}"
+        }
+    }
     data class DockPicker(val key: String) : Screen("dock-picker/${android.net.Uri.encode(key)}") {
         companion object {
             const val routePattern = "dock-picker/{selectorKey}"

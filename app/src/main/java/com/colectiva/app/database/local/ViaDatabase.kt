@@ -8,7 +8,7 @@ import androidx.room.RoomDatabase
         ViaEntity::class, DockEntity::class, DockBookmarkEntity::class,
         ClassicRecordEntity::class
     ],
-    version = 4,
+    version = 6,
     exportSchema = false
 )
 abstract class ViaDatabase : RoomDatabase() {

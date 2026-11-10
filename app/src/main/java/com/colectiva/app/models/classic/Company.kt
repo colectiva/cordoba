@@ -8,8 +8,8 @@ data class Company(
     @SerializedName("name") val name: String,
     @SerializedName("phone") val phone: String?,
     @SerializedName("website") val website: String?,
-    @SerializedName("createdAt") val createdAt: Date,
-    @SerializedName("updatedAt") val updatedAt: Date
+    @SerializedName("createdAt") val createdAt: Date?,
+    @SerializedName("updatedAt") val updatedAt: Date?
 )
 
 data class EmbeddedCompanies(

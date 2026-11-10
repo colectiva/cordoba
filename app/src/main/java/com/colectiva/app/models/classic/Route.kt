@@ -9,8 +9,8 @@ data class RouteDto(
     @SerializedName("name") val name: String,
     @SerializedName("description") val description: String?,
     @SerializedName("branch") val branch: BranchDto? = null,
-    @SerializedName("createdAt") val createdAt: Date,
-    @SerializedName("updatedAt") val updatedAt: Date,
+    @SerializedName("createdAt") val createdAt: Date?,
+    @SerializedName("updatedAt") val updatedAt: Date?,
     @SerializedName("original") val original: Boolean = false
 )
 
@@ -19,8 +19,8 @@ data class Route(
     val name: String,
     val description: String?,
     val branch: Branch?,
-    val createdAt: Date,
-    val updatedAt: Date,
+    val createdAt: Date?,
+    val updatedAt: Date?,
     val original: Boolean
 ) {
     constructor(dto: RouteDto) : this(

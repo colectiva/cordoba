@@ -17,8 +17,8 @@ data class ViaDto(
     @SerializedName("id") val id: Int,
     @SerializedName("name") val name: String,
     @SerializedName("category") val category: ViaCategory,
-    @SerializedName("createdAt") val createdAt: Date,
-    @SerializedName("updatedAt") val updatedAt: Date,
+    @SerializedName("createdAt") val createdAt: Date?,
+    @SerializedName("updatedAt") val updatedAt: Date?,
     @SerializedName("deletedAt") val deletedAt: Date?,
     @Transient var lastRetrieved: Date? = null,
     @Transient var isFromLocal: Boolean = false
@@ -29,8 +29,8 @@ data class Via(
     val id: Int,
     val name: String,
     val category: ViaCategory,
-    val createdAt: Date,
-    val updatedAt: Date,
+    val createdAt: Date?,
+    val updatedAt: Date?,
     val deletedAt: Date?,
     val lastRetrieved: Date? = null,
     val isFromLocal: Boolean = false

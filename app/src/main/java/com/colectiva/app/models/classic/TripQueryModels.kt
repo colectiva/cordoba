@@ -18,13 +18,22 @@ enum class RouteStatus {
     UNKNOWN
 }
 
+fun RouteStatus.prettyPrint(): String {
+    return when (this) {
+        RouteStatus.OK -> "Programado"
+        RouteStatus.LOW_TIDE -> "Sujeto a marea baja"
+        RouteStatus.HIGH_TIDE -> "Sujeto a marea alta"
+        RouteStatus.UNKNOWN -> "Programado"
+    }
+}
+
 data class TripQuery(
     @SerializedName("origin") val origin: Int,
     @SerializedName("destination") val destination: Int,
     @SerializedName("time") val time: LocalTime,
     @SerializedName("date") val date: LocalDate,
     @SerializedName("minTransferMinutes") val minTransferMinutes: Int = 10,
-    @SerializedName("maxTransfers") val maxTransfers: Int = 2,
+    @SerializedName("maxTransfers") val maxTransfers: Int = 0,
     @SerializedName("limit") val limit: Int = 10
 )
 
@@ -56,7 +65,7 @@ data class LegDto(
     @SerializedName("route") val route: RouteDto,
     @SerializedName("branch") val branch: BranchDto,
     @SerializedName("status") val status: RouteStatus,
-    @SerializedName("operation") val operation: DailyOperationDto
+    @SerializedName("operation") val operation: DailyOperationDto?
 )
 
 data class Leg(
@@ -65,7 +74,7 @@ data class Leg(
     val route: Route,
     val branch: Branch,
     val status: RouteStatus,
-    val operation: DailyOperation
+    val operation: DailyOperation?
 ) {
     constructor(dto: LegDto) : this(
         start = Stop.mapper(dto.start),
@@ -73,7 +82,7 @@ data class Leg(
         route = Route(dto.route),
         branch = Branch(dto.branch),
         status = dto.status,
-        operation = DailyOperation(dto.operation)
+        operation = dto.operation?.let(::DailyOperation)
     )
 
     companion object {

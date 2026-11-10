@@ -134,8 +134,8 @@ fun CompanyDetailScreen(
                 Property("Nombre", company.name)
                 Property("Teléfono", company.phone)
                 Property("Sitio web", company.website)
-                Property("Creada", dateFormat.format(company.createdAt))
-                Property("Actualizada", dateFormat.format(company.updatedAt))
+                company.createdAt?.let { Property("Creada", dateFormat.format(it)) }
+                company.updatedAt?.let { Property("Actualizada", dateFormat.format(it)) }
                 Button(onClick = { confirmDelete = true }) { Text("Eliminar empresa local") }
             }
         }
@@ -170,8 +170,8 @@ fun RouteDetailScreen(
                 Property("Rama", route.branch?.name)
                 Property("Empresa", route.branch?.company?.name)
                 Property("Original", if (route.original) "Sí" else "No")
-                Property("Creado", dateFormat.format(route.createdAt))
-                Property("Actualizado", dateFormat.format(route.updatedAt))
+                route.createdAt?.let { Property("Creado", dateFormat.format(it)) }
+                route.updatedAt?.let { Property("Actualizado", dateFormat.format(it)) }
                 Property("Horarios locales", state.relatedCount.toString())
                 Button(onClick = viewModel::deleteSchedules) { Text("Borrar horarios") }
                 Button(onClick = { confirmDeleteRoute = true }) { Text("Borrar recorrido") }
@@ -209,14 +209,14 @@ fun BranchDetailScreen(
                 Property("Disponibilidad", branch.availability)
                 Property("Muelle de salida", branch.departureDock?.name)
                 Property("Horario de salida", branch.departureTime.toString())
-                Property("Creada", dateFormat.format(branch.createdAt))
+                branch.createdAt?.let { Property("Creada", dateFormat.format(it)) }
                 branch.updatedAt?.let { Property("Actualizada", dateFormat.format(it)) }
                 branch.deletedAt?.let { Property("Eliminada", dateFormat.format(it)) }
                 Text("Recorridos asociados")
-                if (branch.routes.isEmpty()) {
+                if (branch.routes.orEmpty().isEmpty()) {
                     Text("No hay recorridos guardados para esta rama.")
                 } else {
-                    branch.routes.forEach { route ->
+                    branch.routes.orEmpty().forEach { route ->
                         ListItem(
                             headlineContent = { Text(route.name) },
                             supportingContent = { route.description?.let { Text(it) } }

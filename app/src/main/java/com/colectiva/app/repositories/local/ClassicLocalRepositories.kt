@@ -172,7 +172,7 @@ class BranchLocalRepositoryImpl @Inject constructor(dao: ClassicRecordDao) :
 
     override suspend fun upsert(branch: BranchDto) {
         val safeBranch = branch.copy(routes = emptyList())
-        val routeRecords = branch.routes.map { route ->
+        val routeRecords = branch.routes.orEmpty().map { route ->
             val safeRoute = route.copy(
                 branch = route.branch?.copy(routes = emptyList()) ?: safeBranch
             )

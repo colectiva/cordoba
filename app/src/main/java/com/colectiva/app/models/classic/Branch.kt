@@ -8,14 +8,14 @@ import java.util.Date
 data class BranchDto(
     @SerializedName("availability") val availability: String = "",
     @SerializedName("company") val company: Company? = null,
-    @SerializedName("createdAt") val createdAt: Date,
+    @SerializedName("createdAt") val createdAt: Date?,
     @SerializedName("deletedAt") val deletedAt: Date? = null,
     @SerializedName("updatedAt") val updatedAt: Date? = null,
     @SerializedName("departureDock") val departureDock: DockDto? = null,
     @SerializedName("departureTime") val departureTime: LocalTime,
     @SerializedName("id") val id: Int,
     @SerializedName("name") val name: String,
-    @SerializedName("routes") val routes: List<RouteDto> = emptyList()
+    @SerializedName("routes") val routes: List<RouteDto>? = null
 )
 
 data class Branch(
@@ -25,7 +25,7 @@ data class Branch(
     val company: Company?,
     val departureDock: Dock?,
     val departureTime: LocalTime,
-    val createdAt: Date,
+    val createdAt: Date?,
     val updatedAt: Date?,
     val deletedAt: Date?,
     val routes: List<Route> = emptyList()
@@ -40,7 +40,7 @@ data class Branch(
         createdAt = dto.createdAt,
         updatedAt = dto.updatedAt,
         deletedAt = dto.deletedAt,
-        routes = dto.routes.map(::Route)
+        routes = dto.routes.orEmpty().map(::Route)
     )
 }
 

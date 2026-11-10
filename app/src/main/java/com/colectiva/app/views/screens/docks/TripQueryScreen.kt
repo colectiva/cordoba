@@ -71,6 +71,7 @@ fun TripQueryScreen(
     onBack: () -> Unit = {},
     onOpenDockPicker: (String) -> Unit = {},
     onQueryDateTimeChanged: (LocalDate, LocalTime) -> Unit = { _, _ -> },
+    onContinue: (originId: Int, destinationId: Int, date: LocalDate, time: LocalTime) -> Unit = { _, _, _, _ -> },
     viewModel: TripQueryScreenViewModel = hiltViewModel()
 ) {
     var showDatePicker by remember { mutableStateOf(false) }
@@ -92,6 +93,18 @@ fun TripQueryScreen(
     val minuteFormatted = timePickerState.minute.toString().padStart(2, '0')
 
     val timeString = "$hourFormatted:$minuteFormatted"
+    val selectedLocalDate = remember(datePickerState.selectedDateMillis) {
+        datePickerState.selectedDateMillis?.let { millis ->
+            Calendar.getInstance().apply { timeInMillis = millis }.let { calendar ->
+                LocalDate.of(
+                    calendar.get(Calendar.YEAR),
+                    calendar.get(Calendar.MONTH) + 1,
+                    calendar.get(Calendar.DAY_OF_MONTH)
+                )
+            }
+        } ?: LocalDate.now()
+    }
+    val selectedLocalTime = LocalTime.of(timePickerState.hour, timePickerState.minute)
 
     LaunchedEffect(datePickerState.selectedDateMillis, timePickerState.hour, timePickerState.minute) {
         val selectedMillis = datePickerState.selectedDateMillis ?: return@LaunchedEffect
@@ -296,6 +309,19 @@ fun TripQueryScreen(
                         modifier = Modifier.padding(start = 6.dp)
                     )
                 }
+            }
+            Button(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 16.dp),
+                enabled = viewModel.originDock != null && viewModel.destinationDock != null,
+                onClick = {
+                    val origin = viewModel.originDock ?: return@Button
+                    val destination = viewModel.destinationDock ?: return@Button
+                    onContinue(origin.id, destination.id, selectedLocalDate, selectedLocalTime)
+                }
+            ) {
+                Text("Buscar viajes")
             }
         }
     }

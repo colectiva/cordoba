@@ -18,8 +18,18 @@ import javax.inject.Singleton
 class QueryServiceImpl @Inject constructor(
     private val api: ApiService
 ) : QueryService {
-    override fun findCombinedTrips(query: TripQuery): ApiRequest<List<TripDto>, List<Trip>> =
-        api.get<List<TripDto>>("/api/combined-trips")
+    override fun findCombinedTrips(query: TripQuery): ApiRequest<List<TripDto>, List<Trip>> {
+        return (if(query.maxTransfers == 0)
+            api.get<List<TripDto>>("/api/next-trips")
+                .query(
+                    object: Any() {
+                        val origin = query.origin
+                        val destination = query.destination
+                        val time = query.time.format(TIME_QUERY_FORMATTER)
+                        val date = query.date.toString()
+                    }
+                )
+        else api.get<List<TripDto>>("/api/combined-trips")
             .query(
                 object : Any() {
                     val origin = query.origin
@@ -30,10 +40,13 @@ class QueryServiceImpl @Inject constructor(
                     val maxTransfers = query.maxTransfers
                     val limit = query.limit
                 }
-            )
+            ))
             .map { trips -> trips.map(Trip::mapper) }
             .json()
             .debug()
+    }
+
+
 
     override fun findDockRoute(
         routeId: Int,
