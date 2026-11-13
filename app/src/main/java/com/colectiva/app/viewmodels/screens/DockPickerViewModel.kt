@@ -21,7 +21,8 @@ data class DockPickerUiState(
     val loading: Boolean = false,
     val docks: List<Dock> = emptyList(),
     val error: String? = null,
-    val loaded: Boolean = false
+    val loaded: Boolean = false,
+    val recentIds: Set<Int> = emptySet()
 )
 
 @OptIn(FlowPreview::class)
@@ -53,6 +54,25 @@ class DockPickerViewModel @Inject constructor(
 
     private suspend fun search(query: String) {
         _uiState.value = _uiState.value.copy(loading = true, error = null)
+        if (query.trim().isEmpty()) {
+            runCatching { dockService.getRecent(PAGE_SIZE) }
+                .onSuccess { recent ->
+                    _uiState.value = _uiState.value.copy(
+                        loading = false,
+                        loaded = true,
+                        docks = recent,
+                        recentIds = recent.mapTo(mutableSetOf(), Dock::id)
+                    )
+                }
+                .onFailure { error ->
+                    _uiState.value = _uiState.value.copy(
+                        loading = false,
+                        loaded = true,
+                        error = error.message ?: "No se pudieron cargar los muelles recientes."
+                    )
+                }
+            return
+        }
         dockService.search(query.trim(), 0, PAGE_SIZE)
             .ok { page ->
                 _uiState.value = _uiState.value.copy(loading = false, loaded = true, docks = page.content)

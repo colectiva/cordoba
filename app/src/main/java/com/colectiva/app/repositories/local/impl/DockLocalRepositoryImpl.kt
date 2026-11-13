@@ -3,18 +3,23 @@ package com.colectiva.app.repositories.local.impl
 import com.colectiva.app.database.local.DockBookmarkEntity
 import com.colectiva.app.database.local.DockDao
 import com.colectiva.app.database.local.DockEntity
+import com.colectiva.app.database.local.DockRecentEntity
+import com.colectiva.app.database.local.ViaDao
+import com.colectiva.app.database.local.ViaEntity
 import com.colectiva.app.core.GeoCalculator
 import com.colectiva.app.models.api.PageData
 import com.colectiva.app.models.api.SpringPageRes
 import com.colectiva.app.models.classic.DockDto
 import com.colectiva.app.models.classic.EmbeddedDocks
+import com.colectiva.app.models.classic.ViaDto
 import com.colectiva.app.repositories.local.DockLocalRepository
 import java.util.Date
 import kotlinx.coroutines.flow.combine
 import javax.inject.Inject
 
 class DockLocalRepositoryImpl @Inject constructor(
-    private val dockDao: DockDao
+    private val dockDao: DockDao,
+    private val viaDao: ViaDao
 ) : DockLocalRepository {
     override fun observeAll() = combine(dockDao.observeAll(), dockDao.observeBookmarks()) { docks, bookmarks ->
         val bookmarkedIds = bookmarks.mapTo(mutableSetOf()) { it.dockId }
@@ -76,6 +81,19 @@ class DockLocalRepositoryImpl @Inject constructor(
 
     override suspend fun deleteBookmark(id: Int) {
         dockDao.deleteBookmark(id)
+    }
+
+    override suspend fun getRecent(limit: Int): List<DockDto> {
+        val bookmarks = dockDao.getBookmarks().mapTo(mutableSetOf()) { it.dockId }
+        return dockDao.getRecent(limit).map { dock ->
+            val via = dock.viaId?.let { viaDao.getById(it)?.toDto() }
+            dock.toDto(dock.id in bookmarks, via)
+        }
+    }
+
+    override suspend fun addRecent(id: Int, via: ViaDto?) {
+        via?.let { viaDao.upsert(ViaEntity.fromDto(it)) }
+        dockDao.addRecent(DockRecentEntity(id, Date().time))
     }
 
     override suspend fun upsert(dock: DockDto) {

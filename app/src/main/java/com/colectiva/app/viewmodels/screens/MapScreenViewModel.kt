@@ -26,14 +26,28 @@ class MapScreenViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 val location = mapService.centerOnUserLocation()
-                if (location != null) {
-                    mapService.loadInitialDocksIfNeeded(location, onError)
-                }
+                if (location == null) onError("No se pudo obtener la ubicación.")
             } catch (ex: Exception) {
                 if (ex !is CancellationException) {
                     onError(ex.message ?: "No se pudo obtener la ubicación.")
                 }
             }
+        }
+    }
+
+    fun findNearestDock(onResult: (com.colectiva.app.models.classic.Dock?) -> Unit) {
+        viewModelScope.launch {
+            val location = userLocation.value
+            if (location == null) {
+                onResult(null)
+                return@launch
+            }
+
+            var nearest: com.colectiva.app.models.classic.Dock? = null
+            mapService.findNearestDock(location) { dock ->
+                nearest = dock
+            }
+            onResult(nearest)
         }
     }
 }

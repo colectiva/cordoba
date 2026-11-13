@@ -6,6 +6,7 @@ import com.colectiva.app.models.api.SpringPageRes
 import com.colectiva.app.models.classic.Dock
 import com.colectiva.app.models.classic.DockDto
 import com.colectiva.app.models.classic.EmbeddedDocks
+import com.colectiva.app.models.classic.ViaDto
 import com.colectiva.app.repositories.local.DockLocalRepository
 import com.colectiva.app.core.GeoCalculator
 import com.colectiva.app.services.classic.DockService
@@ -84,12 +85,48 @@ class DockServiceImpl @Inject constructor(
             .map { it.withCalculatedDistances(latitude, longitude) }
             .json()
 
+    override fun findNearestDocksOnline(
+        latitude: Double,
+        longitude: Double,
+        count: Int
+    ): ApiRequest<SpringPageRes<EmbeddedDocks>, Page<Dock>> =
+        api.get<SpringPageRes<EmbeddedDocks>>("/api/docks/search/findNearby")
+            .query("lat", latitude.toString())
+            .query("lng", longitude.toString())
+            .query("size", count)
+            .query("projection", "populated")
+            .beforeSuccess { saveRetrieved(it) }
+            .map(Page.mapper(Dock::mapper))
+            .map { it.withCalculatedDistances(latitude, longitude) }
+            .json()
+
     override suspend fun bookmark(id: Int) = localRepository.bookmark(id)
 
     override suspend fun deleteBookmark(id: Int) = localRepository.deleteBookmark(id)
 
     override suspend fun getBookmarks(): List<Dock> =
         localRepository.getBookmarks().map(::Dock)
+
+    override suspend fun getRecent(limit: Int): List<Dock> =
+        localRepository.getRecent(limit).map(::Dock)
+
+    override suspend fun addRecent(dock: Dock) {
+        localRepository.addRecent(
+            id = dock.id,
+            via = dock.via?.let {
+                ViaDto(
+                    id = it.id,
+                    name = it.name,
+                    category = it.category,
+                    createdAt = it.createdAt,
+                    updatedAt = it.updatedAt,
+                    deletedAt = it.deletedAt,
+                    lastRetrieved = it.lastRetrieved,
+                    isFromLocal = it.isFromLocal
+                )
+            }
+        )
+    }
 
     private suspend fun saveRetrieved(response: SpringPageRes<EmbeddedDocks>) {
         val docks = response.embedded?.items.orEmpty()

@@ -17,7 +17,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -32,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.colectiva.app.models.classic.Dock
+import com.colectiva.app.ui.lists.dock.DockListItem
 import com.colectiva.app.viewmodels.screens.DockPickerViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -111,19 +111,13 @@ fun DockPickerScreen(
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 LazyColumn(modifier = Modifier.fillMaxSize()) {
                     items(state.docks, key = Dock::id) { dock ->
-                        Surface(onClick = { onDockPicked(dock) }, modifier = Modifier.fillMaxWidth()) {
-                            ListItem(
-                                headlineContent = { Text(dock.name) },
-                                supportingContent = {
-                                    Text(
-                                        listOfNotNull(
-                                            dock.viaName,
-                                            dock.prettyDistance.takeIf { it.isNotBlank() }
-                                        ).joinToString(" · ")
-                                    )
-                                }
-                            )
-                        }
+                        DockListItem(
+                            dock = dock,
+                            onClick = onDockPicked,
+                            onBookmarkClick = {},
+                            isRecent = dock.id in state.recentIds,
+                            showBookmark = false
+                        )
                     }
                 }
                 if (state.loading) {

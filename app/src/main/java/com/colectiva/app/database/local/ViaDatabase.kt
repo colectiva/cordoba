@@ -5,10 +5,10 @@ import androidx.room.RoomDatabase
 
 @Database(
     entities = [
-        ViaEntity::class, DockEntity::class, DockBookmarkEntity::class,
+        ViaEntity::class, DockEntity::class, DockBookmarkEntity::class, DockRecentEntity::class,
         ClassicRecordEntity::class
     ],
-    version = 6,
+    version = 7,
     exportSchema = false
 )
 abstract class ViaDatabase : RoomDatabase() {

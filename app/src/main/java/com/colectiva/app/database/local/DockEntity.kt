@@ -4,6 +4,7 @@ import androidx.room.Entity
 import androidx.room.PrimaryKey
 import com.colectiva.app.models.classic.DockDto
 import com.colectiva.app.models.classic.DockType
+import com.colectiva.app.models.classic.ViaDto
 import java.util.Date
 
 @Entity(tableName = "docks")
@@ -21,13 +22,14 @@ data class DockEntity(
     val savedAt: Long,
     val lastRetrieved: Long?
 ) {
-    fun toDto(bookmarked: Boolean) = DockDto(
+    fun toDto(bookmarked: Boolean, via: ViaDto? = null) = DockDto(
         id = id,
         name = name,
         latitude = latitude,
         longitude = longitude,
         distance = distance,
         viaId = viaId,
+        via = via,
         createdAt = createdAt?.let(::Date),
         updatedAt = updatedAt?.let(::Date),
         type = DockType.valueOf(type),
@@ -59,4 +61,10 @@ data class DockEntity(
 data class DockBookmarkEntity(
     @PrimaryKey val dockId: Int,
     val bookmarkedAt: Long
+)
+
+@Entity(tableName = "recent_docks")
+data class DockRecentEntity(
+    @PrimaryKey val dockId: Int,
+    val selectedAt: Long
 )

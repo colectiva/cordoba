@@ -44,14 +44,66 @@ fun CoreScreen() {
         snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { innerPadding ->
         Column(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
-            NavHost(navController = navController, startDestination = Screen.TripQuery.route) {
+            NavHost(navController = navController, startDestination = Screen.Map.route) {
+                composable(Screen.Map.route) {
+                    MainMapScreen(
+                        onNavigateToTripQuery = {
+                            navController.navigate(Screen.TripQuery.route)
+                        },
+                        onNavigateToTrip = { destination, origin, date, time ->
+                            if (origin != null) {
+                                navController.navigate(
+                                    Screen.Trip(
+                                        originId = origin.id,
+                                        destinationId = destination.id,
+                                        date = date.toString(),
+                                        time = time.toString()
+                                    ).route
+                                )
+                            } else {
+                                navController.navigate(
+                                    Screen.TripQueryWithDestination(destination.id).route
+                                )
+                            }
+                        }
+                    )
+                }
+                composable(Screen.TripQuery.route) {
+                    TripQueryScreen(
+                        onBack = { navController.popBackStack() },
+                        onContinue = { originId, destinationId, date, time ->
+                            navController.navigate(
+                                Screen.Trip(
+                                    originId = originId,
+                                    destinationId = destinationId,
+                                    date = date.toString(),
+                                    time = time.toString()
+                                ).route
+                            )
+                        },
+                        onOpenDockPicker = { key ->
+                            navController.navigate(Screen.DockPicker(key).route)
+                        }
+                    )
+                }
                 composable(Screen.Home.route) {
                     HomeScreen(
                         onNavigateRequired = { screen -> navController.navigate(screen.route) }
                     )
                 }
-                composable(Screen.TripQuery.route) {
+                composable(
+                    route = Screen.TripQueryWithDestination.routePattern,
+                    arguments = listOf(
+                        navArgument("destinationId") {
+                            type = NavType.IntType
+                            defaultValue = -1
+                        }
+                    )
+                ) { entry ->
                     TripQueryScreen(
+                        initialDestinationId = entry.arguments
+                            ?.getInt("destinationId")
+                            ?.takeIf { it >= 0 },
                         onBack = { navController.popBackStack() },
                         onContinue = { originId, destinationId, date, time ->
                             navController.navigate(

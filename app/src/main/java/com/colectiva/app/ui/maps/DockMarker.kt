@@ -1,5 +1,6 @@
 package com.colectiva.app.ui.maps
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -7,13 +8,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Flag
-import androidx.compose.material.icons.filled.Key
-import androidx.compose.material.icons.filled.Place
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.Store
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -39,36 +33,15 @@ import com.google.maps.android.compose.MarkerState
 
 @Composable
 private fun DockMarkerInternal(
-    dock: Dock
+    dock: Dock,
+    isRouteMarker: Boolean = false
 ) {
-
-    val icon = if(dock.isBookmarked)
-        Icons.Default.Star
-    else when (dock.type) {
-        DockType.PUBLIC, DockType.COMMUNITY -> Icons.Default.Place
-        DockType.BUSINESS -> Icons.Default.Store
-        DockType.PRIVATE -> Icons.Default.Key
-        DockType.REFERENCE -> Icons.Default.Flag
-    }
-
-    val background = if(dock.isBookmarked)
-        Color(0xffffeb3b)
-    else when (dock.type) {
+    val background = when (dock.type) {
         DockType.PUBLIC -> Color(0xFF2196f3)
         DockType.COMMUNITY -> Color(0xFF009688)
         DockType.BUSINESS -> Color(0xFF4caf50)
         DockType.PRIVATE -> Color(0xff795548)
         DockType.REFERENCE -> Color(0xff607d8b)
-    }
-
-    val contentDescription = if(dock.isBookmarked)
-        "Favorito"
-    else when (dock.type) {
-        DockType.PUBLIC -> "Muelle público"
-        DockType.COMMUNITY -> "Muelle vecinal"
-        DockType.BUSINESS -> "Muelle comercial"
-        DockType.PRIVATE -> "Muelle privado"
-        DockType.REFERENCE -> "Punto de referencia"
     }
 
     Surface(
@@ -83,18 +56,15 @@ private fun DockMarkerInternal(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Surface(
-                modifier = Modifier.size(28.dp),
+                modifier = Modifier.size(16.dp),
                 shape = CircleShape,
-                color = background,
-                contentColor = Color.White,
-                shadowElevation = 6.dp
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = contentDescription,
-                    modifier = Modifier.padding(6.dp)
+                color = Color.White,
+                shadowElevation = 6.dp,
+                border = BorderStroke(
+                    4.dp,
+                    if (isRouteMarker) Color.Black else background
                 )
-            }
+            ) {}
 
             // Contenedor para el texto con borde/sombra
             Box(
@@ -132,9 +102,12 @@ private fun DockMarkerInternal(
 @Composable
 fun DockMarker(
     dock: Dock,
+    isRouteMarker: Boolean = false,
     onClick: (Dock) -> Unit
 ) {
-    val dockState by remember { mutableStateOf(MarkerState(position = LatLng(dock.latitude, dock.longitude))) }
+    val dockState by remember(dock.id, dock.latitude, dock.longitude) {
+        mutableStateOf(MarkerState(position = LatLng(dock.latitude, dock.longitude)))
+    }
     val textMeasurer = rememberTextMeasurer()
     val markerTextStyle = MaterialTheme.typography.labelMedium
     val textWidth = textMeasurer.measure(
@@ -144,7 +117,8 @@ fun DockMarker(
     ).size.width.toFloat()
     val density = LocalDensity.current
     val anchorX = with(density) {
-        18.dp.toPx() / (52.dp.toPx() + textWidth)
+        (4.dp.toPx() + 16.dp.toPx() / 2f) /
+            (8.dp.toPx() + 16.dp.toPx() + 16.dp.toPx() + textWidth)
     }
 
     MarkerComposable(
@@ -157,7 +131,7 @@ fun DockMarker(
             true
         }
     ) {
-        DockMarkerInternal(dock = dock)
+        DockMarkerInternal(dock = dock, isRouteMarker = isRouteMarker)
     }
 }
 

@@ -37,6 +37,7 @@ class DockSelectorViewModel @Inject constructor(
                     .ok {
                         selected = it
                         onSelected(it)
+                        viewModelScope.launch { dockService.addRecent(it) }
                     }
                     .runAsync()
             } finally {
@@ -60,6 +61,7 @@ class DockSelectorViewModel @Inject constructor(
                             page.content.firstOrNull()?.let {
                                 selected = it
                                 onSelected(it)
+                                viewModelScope.launch { dockService.addRecent(it) }
                             }
                         }
                     }

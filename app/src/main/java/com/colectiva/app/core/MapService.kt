@@ -6,7 +6,6 @@ import android.content.Context
 import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
 import com.colectiva.app.models.classic.Dock
-import com.colectiva.app.repositories.local.DockLocalRepository
 import com.colectiva.app.services.classic.DockService
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
@@ -18,8 +17,9 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
-import java.util.concurrent.CancellationException
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.resume
@@ -80,20 +80,18 @@ internal fun visibleDocksWithinBounds(
 @Singleton
 class MapService @Inject constructor(
     @ApplicationContext private val context: Context,
-    dockRepository: DockLocalRepository,
     private val dockService: DockService
 ) {
     companion object {
-        const val MAX_VISIBLE_DOCKS = 15
-        private const val PREFERENCES_NAME = "map_preferences"
-        private const val INITIAL_DOCKS_LOADED_KEY = "initial_docks_loaded"
+        const val MAX_VISIBLE_DOCKS = 7
     }
 
     private val fusedLocationClient = LocationServices.getFusedLocationProviderClient(context)
-    private val preferences = context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
     private val viewport = MutableStateFlow<MapBounds?>(null)
+    private val onlineDocks = MutableStateFlow<Map<Int, Dock>>(emptyMap())
     private val mutableUserLocation = MutableStateFlow<LatLng?>(null)
-    private val initialDocksLoadInProgress = java.util.concurrent.atomic.AtomicBoolean(false)
+    private var viewportLoadJob: Job? = null
+    private var viewportLoadGeneration = 0L
     val userLocation: StateFlow<LatLng?> = mutableUserLocation
 
     private val scope = kotlinx.coroutines.CoroutineScope(
@@ -101,13 +99,13 @@ class MapService @Inject constructor(
     )
 
     val visibleDocks: StateFlow<List<Dock>> = combine(
-        dockRepository.observeAll(),
-        viewport
-    ) { docks, bounds ->
+        viewport,
+        onlineDocks
+    ) { bounds, docks ->
         if (bounds == null) {
             emptyList()
         } else {
-            visibleDocksWithinBounds(docks.map(::Dock), bounds)
+            visibleDocksWithinBounds(docks.values.toList(), bounds)
         }
     }.stateIn(
         scope,
@@ -117,34 +115,34 @@ class MapService @Inject constructor(
 
     fun updateViewport(bounds: MapBounds) {
         viewport.value = bounds
-    }
-
-    suspend fun loadInitialDocksIfNeeded(location: LatLng, onError: (String) -> Unit = {}) {
-        if (preferences.getBoolean(INITIAL_DOCKS_LOADED_KEY, false)) return
-        if (!initialDocksLoadInProgress.compareAndSet(false, true)) return
-
-        try {
-            var receivedOnlineResponse = false
-            var loadError: String? = null
-            dockService.findNearestDocks(
-                location.latitude,
-                location.longitude,
+        val generation = ++viewportLoadGeneration
+        viewportLoadJob?.cancel()
+        viewportLoadJob = scope.launch {
+            var receivedDocks: List<Dock>? = null
+            dockService.findNearestDocksOnline(
+                bounds.centerLatitude,
+                bounds.centerLongitude,
                 MAX_VISIBLE_DOCKS
             )
-                .beforeSuccess { receivedOnlineResponse = true }
-                .fatalError { error ->
-                    loadError = error.message ?: "No se pudieron cargar los muelles iniciales."
-                }
+                .ok { page -> receivedDocks = page.content }
                 .runAsync()
 
-            if (receivedOnlineResponse) {
-                preferences.edit().putBoolean(INITIAL_DOCKS_LOADED_KEY, true).apply()
-            } else {
-                loadError?.let(onError)
+            if (generation == viewportLoadGeneration) {
+                receivedDocks?.let { docks ->
+                    onlineDocks.value = onlineDocks.value + docks.associateBy { it.id }
+                }
             }
-        } finally {
-            initialDocksLoadInProgress.set(false)
         }
+    }
+
+    suspend fun findNearestDock(
+        location: LatLng,
+        onResult: (Dock?) -> Unit
+    ) {
+        dockService.findNearestDocksOnline(location.latitude, location.longitude, 1)
+            .ok { page -> onResult(page.content.firstOrNull()) }
+            .fatalError { onResult(null) }
+            .runAsync()
     }
 
     @SuppressLint("MissingPermission")

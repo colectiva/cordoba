@@ -81,13 +81,30 @@ object ViaDatabaseModule {
             db.execSQL("DROP TABLE vias")
             db.execSQL("ALTER TABLE vias_new RENAME TO vias")
         }
+
+    }
+
+    private val migration6To7 = object : Migration(6, 7) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS recent_docks (" +
+                    "dockId INTEGER NOT NULL, selectedAt INTEGER NOT NULL, PRIMARY KEY(dockId))"
+            )
+        }
     }
 
     @Provides
     @Singleton
     fun provideViaDatabase(@ApplicationContext context: Context): ViaDatabase =
         Room.databaseBuilder(context, ViaDatabase::class.java, "vias.db")
-            .addMigrations(migration1To2, migration2To3, migration3To4, migration4To5, migration5To6)
+            .addMigrations(
+                migration1To2,
+                migration2To3,
+                migration3To4,
+                migration4To5,
+                migration5To6,
+                migration6To7
+            )
             .build()
 
     @Provides

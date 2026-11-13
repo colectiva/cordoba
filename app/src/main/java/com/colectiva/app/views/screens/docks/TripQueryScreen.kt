@@ -68,12 +68,16 @@ fun convertMillisToDate(millis: Long): String {
 
 @Composable
 fun TripQueryScreen(
+    initialDestinationId: Int? = null,
     onBack: () -> Unit = {},
     onOpenDockPicker: (String) -> Unit = {},
     onQueryDateTimeChanged: (LocalDate, LocalTime) -> Unit = { _, _ -> },
     onContinue: (originId: Int, destinationId: Int, date: LocalDate, time: LocalTime) -> Unit = { _, _, _, _ -> },
     viewModel: TripQueryScreenViewModel = hiltViewModel()
 ) {
+    LaunchedEffect(initialDestinationId) {
+        initialDestinationId?.let(viewModel::loadInitialDestination)
+    }
     var showDatePicker by remember { mutableStateOf(false) }
     var showTimePicker by remember { mutableStateOf(false) }
     val datePickerState = rememberDatePickerState(initialSelectedDateMillis = System.currentTimeMillis())

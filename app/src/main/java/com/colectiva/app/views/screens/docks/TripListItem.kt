@@ -16,8 +16,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.colectiva.app.core.formatMinutes
 import com.colectiva.app.core.samples.tripPreview
 import com.colectiva.app.models.classic.Trip
+import com.colectiva.app.models.classic.statusLabel
 import java.time.format.DateTimeFormatter
 
 @Composable
@@ -47,7 +49,7 @@ fun TripListItem(
                     style = MaterialTheme.typography.titleMedium
                 )
                 Text(
-                    text = "${trip.duration} min",
+                    text = formatMinutes(trip.duration),
                     style = MaterialTheme.typography.bodyMedium
                 )
             }
@@ -74,8 +76,23 @@ fun TripListItem(
                         Text(
                             text = " ${leg.route.name}",
                             style = MaterialTheme.typography.labelMedium,
-                            modifier = Modifier.padding(end = 8.dp)
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = 8.dp)
                         )
+                        leg.operation?.let { operation ->
+                            Surface(
+                                color = Color(0xFFFFC107),
+                                shape = MaterialTheme.shapes.small
+                            ) {
+                                Text(
+                                    text = operation.statusLabel(),
+                                    color = Color.Black,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
                     }
                 }
             }

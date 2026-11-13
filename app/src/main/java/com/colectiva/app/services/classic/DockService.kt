@@ -12,7 +12,10 @@ interface DockService {
     fun search(query: String, latitude: Double, longitude: Double, page: Int, size: Int): ApiRequest<SpringPageRes<EmbeddedDocks>, Page<Dock>>
     fun search(query: String, page: Int, size: Int): ApiRequest<SpringPageRes<EmbeddedDocks>, Page<Dock>>
     fun findNearestDocks(latitude: Double, longitude: Double, count: Int): ApiRequest<SpringPageRes<EmbeddedDocks>, Page<Dock>>
+    fun findNearestDocksOnline(latitude: Double, longitude: Double, count: Int): ApiRequest<SpringPageRes<EmbeddedDocks>, Page<Dock>>
     suspend fun bookmark(id: Int)
     suspend fun deleteBookmark(id: Int)
     suspend fun getBookmarks(): List<Dock>
+    suspend fun getRecent(limit: Int): List<Dock>
+    suspend fun addRecent(dock: Dock)
 }

@@ -3,11 +3,15 @@ package com.colectiva.app.views.core
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Directions
+import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.runtime.*
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,6 +40,8 @@ import com.colectiva.app.views.screens.RouteDetailScreen
 import com.colectiva.app.views.screens.BranchScreen
 import com.colectiva.app.views.screens.BranchDetailScreen
 import com.colectiva.app.ui.maps.DockMarker
+import com.colectiva.app.models.classic.Dock
+import com.colectiva.app.models.classic.getPrettyLongName
 import com.colectiva.app.viewmodels.screens.MapScreenViewModel
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.model.CameraPosition
@@ -44,19 +50,27 @@ import com.google.android.gms.maps.model.MapStyleOptions
 import com.google.maps.android.compose.GoogleMap
 import com.google.maps.android.compose.MapProperties
 import com.google.maps.android.compose.MapUiSettings
+import com.google.maps.android.compose.MarkerComposable
+import com.google.maps.android.compose.MarkerState
 import com.google.maps.android.compose.rememberCameraPositionState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.LocalTime
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MainMapScreen(viewModel: MapScreenViewModel = hiltViewModel()) {
+fun MainMapScreen(
+    onNavigateToTrip: (destination: Dock, origin: Dock?, date: LocalDate, time: LocalTime) -> Unit = { _, _, _, _ -> },
+    onNavigateToTripQuery: () -> Unit = {},
+    viewModel: MapScreenViewModel = hiltViewModel()
+) {
     val context = LocalContext.current
     val visibleDocks by viewModel.visibleDocks.collectAsState()
     val userLocation by viewModel.userLocation.collectAsState()
     var locationError by remember { mutableStateOf<String?>(null) }
+    var selectedDock by remember { mutableStateOf<Dock?>(null) }
     val cameraPositionState = rememberCameraPositionState {
         position = CameraPosition.fromLatLngZoom(LatLng(-31.4201, -64.1888), 12f)
     }
@@ -136,6 +150,39 @@ fun MainMapScreen(viewModel: MapScreenViewModel = hiltViewModel()) {
                     .background(MaterialTheme.colorScheme.surface)
                     .padding(16.dp)
             ) {
+                selectedDock?.let { dock ->
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Text(text = dock.name, style = MaterialTheme.typography.headlineSmall)
+                        Text(
+                            text = dock.type.getPrettyLongName(),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                        dock.via?.prettyName?.let { viaName ->
+                            Text(text = viaName, style = MaterialTheme.typography.bodyMedium)
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 8.dp),
+                            horizontalArrangement = Arrangement.End
+                        ) {
+                            Button(
+                                onClick = {
+                                    viewModel.findNearestDock { origin ->
+                                        onNavigateToTrip(
+                                            dock,
+                                            origin,
+                                            LocalDate.now(),
+                                            LocalTime.now().withSecond(0).withNano(0)
+                                        )
+                                    }
+                                }
+                            ) {
+                                Text("Cómo llegar")
+                            }
+                        }
+                    }
+                }
             }
         }
     ) { _ -> // Ignoramos el innerPadding para que el mapa quede de fondo absoluto
@@ -164,9 +211,51 @@ fun MainMapScreen(viewModel: MapScreenViewModel = hiltViewModel()) {
             ) {
                 visibleDocks.forEach { dock ->
                     DockMarker(dock) { selected ->
-                        // Mostrar detalles del dock en un bottom sheet
-                        // navController.navigate(Screen.DockDetail(selected.id).route)
+                        selectedDock = selected
                     }
+                }
+                userLocation?.let { location ->
+                    MarkerComposable(
+                        keys = arrayOf(location),
+                        state = remember(location) { MarkerState(position = location) },
+                        anchor = androidx.compose.ui.geometry.Offset(0.5f, 0.5f),
+                        zIndex = 100f
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(18.dp)
+                                .background(Color(0xff4285f4), CircleShape)
+                                .border(3.dp, Color.White, CircleShape)
+                        )
+                    }
+                }
+            }
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 16.dp, bottom = 256.dp),
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                FloatingActionButton(
+                    onClick = onNavigateToTripQuery,
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Directions,
+                        contentDescription = "Indicaciones"
+                    )
+                }
+                FloatingActionButton(
+                    onClick = { viewModel.centerOnUserLocation { locationError = it } },
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    contentColor = MaterialTheme.colorScheme.primary
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.MyLocation,
+                        contentDescription = "Centrar en mi ubicación"
+                    )
                 }
             }
             locationError?.let {

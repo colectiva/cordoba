@@ -9,6 +9,7 @@ import com.google.gson.JsonParseException
 import com.google.gson.JsonPrimitive
 import com.google.gson.Strictness
 import java.lang.reflect.Type
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.OffsetDateTime
@@ -23,8 +24,28 @@ object ApiGson {
             .setStrictness(Strictness.LENIENT)
             .registerTypeAdapter(Date::class.java, ApiDateDeserializer())
             .registerTypeAdapter(Double::class.java, NumericStringDoubleDeserializer())
+            .registerTypeAdapter(LocalDate::class.java, LocalDateAdapter())
             .registerTypeAdapter(LocalTime::class.java, LocalTimeAdapter())
             .create()
+}
+
+private class LocalDateAdapter : com.google.gson.JsonDeserializer<LocalDate>,
+    com.google.gson.JsonSerializer<LocalDate> {
+    override fun deserialize(
+        json: JsonElement,
+        typeOfT: Type,
+        context: JsonDeserializationContext
+    ): LocalDate = try {
+        LocalDate.parse(json.asString)
+    } catch (ex: Exception) {
+        throw JsonParseException("Invalid date value: $json", ex)
+    }
+
+    override fun serialize(
+        src: LocalDate,
+        typeOfSrc: Type,
+        context: com.google.gson.JsonSerializationContext
+    ): JsonElement = JsonPrimitive(src.toString())
 }
 
 private class LocalTimeAdapter : com.google.gson.JsonDeserializer<LocalTime>,

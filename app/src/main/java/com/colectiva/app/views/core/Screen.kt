@@ -1,6 +1,7 @@
 package com.colectiva.app.views.core
 
 sealed class Screen(val route: String) {
+    object Map : Screen("map")
     object Home : Screen("home")
     object Vias : Screen("vias")
     object Docks : Screen("docks")
@@ -8,6 +9,12 @@ sealed class Screen(val route: String) {
     object Routes : Screen("routes")
     object Branches : Screen("branches")
     object TripQuery : Screen("trip-query")
+    data class TripQueryWithDestination(val destinationId: Int) :
+        Screen("trip-query?destinationId=$destinationId") {
+        companion object {
+            const val routePattern = "trip-query?destinationId={destinationId}"
+        }
+    }
     data class Trip(
         val originId: Int,
         val destinationId: Int,

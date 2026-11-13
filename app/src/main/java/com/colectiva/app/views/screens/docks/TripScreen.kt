@@ -44,6 +44,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -53,6 +57,7 @@ import com.colectiva.app.ui.DualDockSelector
 import com.colectiva.app.ui.maps.DockMarker
 import com.colectiva.app.models.classic.Trip
 import com.colectiva.app.models.classic.prettyPrint
+import com.colectiva.app.models.classic.statusLabel
 import com.colectiva.app.viewmodels.screens.TripScreenViewModel
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.model.CameraPosition
@@ -74,6 +79,7 @@ import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
+import com.colectiva.app.core.formatMinutes
 
 private val tripLegColors = listOf(
     Color(0xFF1565C0),
@@ -81,6 +87,9 @@ private val tripLegColors = listOf(
     Color(0xFF2E7D32),
     Color(0xFF6A1B9A)
 )
+
+private const val tripLegGeometryOutlineWidth = 24f
+private const val tripLegGeometryWidth = 20f
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -172,7 +181,7 @@ fun TripScreen(
                     Polyline(
                         points = points,
                         color = darkColor,
-                        width = 12f,
+                        width = tripLegGeometryOutlineWidth,
                         jointType = JointType.ROUND,
                         startCap = RoundCap(),
                         endCap = RoundCap()
@@ -181,7 +190,7 @@ fun TripScreen(
                     Polyline(
                         points = points,
                         color = baseColor,
-                        width = 10f,
+                        width = tripLegGeometryWidth,
                         jointType = JointType.ROUND,
                         startCap = RoundCap(),
                         endCap = RoundCap()
@@ -192,7 +201,7 @@ fun TripScreen(
                     ?.flatMap { listOf(it.start.dock, it.end.dock) }
                     ?.distinctBy { it.id }
                     ?.forEach { dock ->
-                        DockMarker(dock) {}
+                        DockMarker(dock = dock, isRouteMarker = true, onClick = {})
                     }
             }
 
@@ -291,7 +300,7 @@ private fun TripDetailSheet(
                         style = MaterialTheme.typography.titleMedium
                     )
                     Text(
-                        text = "${trip.duration} min · " +
+                        text = "${formatMinutes(trip.duration)} · " +
                                 if (trip.transfers == 0) "Directo" else "${trip.transfers} trasbordo(s)",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -384,14 +393,25 @@ private fun TripDetailSheet(
                                     style = MaterialTheme.typography.bodyMedium
                                 )
                             }
-                            Row() {
-                                Text(
-                                    text = "${leg.status.prettyPrint()}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.padding(top = 4.dp)
-                                )
-                            }
+                            Text(
+                                text = buildAnnotatedString {
+                                    if (leg.operation != null) {
+                                        withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
+                                            append("${leg.operation.statusLabel()}.")
+                                        }
+                                        leg.operation.manualMessage
+                                            .takeIf { it.isNotBlank() }
+                                            ?.let { message ->
+                                                append(" $message")
+                                            }
+                                    } else {
+                                        append(leg.status.prettyPrint())
+                                    }
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(top = 4.dp)
+                            )
                         }
                     }
                 }
@@ -517,7 +537,7 @@ private fun TimelineNodeRow(
 }
 
 @Composable
-private fun TimelineWaitRow(waitingMinutes: Long) {
+private fun TimelineWaitRow(waitingMinutes: Int) {
     val lineColor = MaterialTheme.colorScheme.outlineVariant
 
     Row(
@@ -554,7 +574,7 @@ private fun TimelineWaitRow(waitingMinutes: Long) {
             shape = MaterialTheme.shapes.medium
         ) {
             Text(
-                text = "Esperá $waitingMinutes min",
+                text = "Esperá ${formatMinutes(waitingMinutes)}",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
@@ -566,12 +586,12 @@ private fun TimelineWaitRow(waitingMinutes: Long) {
 private fun waitingMinutes(
     from: java.time.LocalTime,
     to: java.time.LocalTime
-): Long {
+): Int {
     var duration = Duration.between(from, to)
     if (duration.isNegative) {
         duration = duration.plusHours(24)
     }
-    return duration.toMinutes()
+    return duration.toMinutes().toInt()
 }
 
 @Composable
