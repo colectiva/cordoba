@@ -4,7 +4,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -34,7 +33,8 @@ import com.google.maps.android.compose.MarkerState
 @Composable
 private fun DockMarkerInternal(
     dock: Dock,
-    isRouteMarker: Boolean = false
+    isRouteMarker: Boolean = false,
+    showLabel: Boolean = true
 ) {
     val background = when (dock.type) {
         DockType.PUBLIC -> Color(0xFF2196f3)
@@ -51,10 +51,7 @@ private fun DockMarkerInternal(
     ) {
 
 
-        Row(
-            modifier = Modifier.padding(4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Surface(
                 modifier = Modifier.size(16.dp),
                 shape = CircleShape,
@@ -66,34 +63,21 @@ private fun DockMarkerInternal(
                 )
             ) {}
 
-            // Contenedor para el texto con borde/sombra
-            Box(
-                modifier = Modifier.padding(horizontal = 8.dp),
-                contentAlignment = Alignment.CenterStart
-            ) {
-                // 1. Capas traseras en blanco para simular el borde (arriba, abajo, izq, der y diagonales)
-                val strokeColor = Color.Black
-                val style = MaterialTheme.typography.labelMedium
-
-                for (dx in listOf(-1f, 0f, 1f)) {
-                    for (dy in listOf(-1f, 0f, 1f)) {
-                        if (dx != 0f || dy != 0f) {
-                            Text(
-                                text = dock.name,
-                                modifier = Modifier.offset(x = dx.dp, y = dy.dp),
-                                style = style.copy(color = strokeColor),
-                                maxLines = 1
-                            )
-                        }
-                    }
+            if (showLabel) {
+                Surface(
+                    modifier = Modifier.padding(start = 4.dp),
+                    color = Color.White,
+                    contentColor = Color.Black,
+                    shape = MaterialTheme.shapes.small,
+                    shadowElevation = 2.dp
+                ) {
+                    Text(
+                        text = dock.name,
+                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
+                        style = MaterialTheme.typography.labelMedium,
+                        maxLines = 1
+                    )
                 }
-
-                // 2. Texto principal encima (oscuro o el color que corresponda)
-                Text(
-                    text = dock.name,
-                    style = style,
-                    maxLines = 1
-                )
             }
         }
     }
@@ -103,22 +87,26 @@ private fun DockMarkerInternal(
 fun DockMarker(
     dock: Dock,
     isRouteMarker: Boolean = false,
+    showLabel: Boolean = true,
     onClick: (Dock) -> Unit
 ) {
     val dockState by remember(dock.id, dock.latitude, dock.longitude) {
         mutableStateOf(MarkerState(position = LatLng(dock.latitude, dock.longitude)))
     }
-    val textMeasurer = rememberTextMeasurer()
-    val markerTextStyle = MaterialTheme.typography.labelMedium
-    val textWidth = textMeasurer.measure(
-        text = dock.name,
-        style = markerTextStyle,
-        maxLines = 1
-    ).size.width.toFloat()
     val density = LocalDensity.current
-    val anchorX = with(density) {
-        (4.dp.toPx() + 16.dp.toPx() / 2f) /
-            (8.dp.toPx() + 16.dp.toPx() + 16.dp.toPx() + textWidth)
+    val textMeasurer = rememberTextMeasurer()
+    val anchorX = if (showLabel) {
+        val textWidth = textMeasurer.measure(
+            text = dock.name,
+            style = MaterialTheme.typography.labelMedium,
+            maxLines = 1
+        ).size.width.toFloat()
+        with(density) {
+            (16.dp.toPx() / 2f) /
+                (16.dp.toPx() + 4.dp.toPx() + 10.dp.toPx() + textWidth)
+        }
+    } else {
+        0.5f
     }
 
     MarkerComposable(
@@ -131,7 +119,11 @@ fun DockMarker(
             true
         }
     ) {
-        DockMarkerInternal(dock = dock, isRouteMarker = isRouteMarker)
+        DockMarkerInternal(
+            dock = dock,
+            isRouteMarker = isRouteMarker,
+            showLabel = showLabel
+        )
     }
 }
 

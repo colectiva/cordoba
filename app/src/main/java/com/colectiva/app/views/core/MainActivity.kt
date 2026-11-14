@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -53,13 +54,15 @@ import com.google.maps.android.compose.MapUiSettings
 import com.google.maps.android.compose.MarkerComposable
 import com.google.maps.android.compose.MarkerState
 import com.google.maps.android.compose.rememberCameraPositionState
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.FlowPreview
 import java.time.LocalDate
 import java.time.LocalTime
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, FlowPreview::class)
 @Composable
 fun MainMapScreen(
     onNavigateToTrip: (destination: Dock, origin: Dock?, date: LocalDate, time: LocalTime) -> Unit = { _, _, _, _ -> },
@@ -111,12 +114,11 @@ fun MainMapScreen(
     LaunchedEffect(cameraPositionState) {
         snapshotFlow { cameraPositionState.isMoving }
             .distinctUntilChanged()
-            .collect { isMoving ->
-                if (!isMoving) {
-                    delay(250)
-                    cameraPositionState.projection?.visibleRegion?.latLngBounds?.let {
-                        viewModel.onViewportChanged(com.colectiva.app.core.MapBounds.from(it))
-                    }
+            .filter { isMoving -> !isMoving }
+            .debounce(300)
+            .collect {
+                cameraPositionState.projection?.visibleRegion?.latLngBounds?.let {
+                    viewModel.onViewportChanged(com.colectiva.app.core.MapBounds.from(it))
                 }
             }
     }
@@ -209,8 +211,12 @@ fun MainMapScreen(
                     }
                 }
             ) {
+                val showLabels = cameraPositionState.position.zoom >= 11.5f
                 visibleDocks.forEach { dock ->
-                    DockMarker(dock) { selected ->
+                    DockMarker(
+                        dock = dock,
+                        showLabel = showLabels || selectedDock?.id == dock.id
+                    ) { selected ->
                         selectedDock = selected
                     }
                 }
@@ -224,6 +230,7 @@ fun MainMapScreen(
                         Box(
                             modifier = Modifier
                                 .size(18.dp)
+                                .shadow(4.dp, CircleShape)
                                 .background(Color(0xff4285f4), CircleShape)
                                 .border(3.dp, Color.White, CircleShape)
                         )

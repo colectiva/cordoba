@@ -232,6 +232,7 @@ class ApiRequest<R, T>(
             }
 
             val call = client.newCall(requestBuilder.build())
+            cancellationSignal?.setOnCancelListener { call.cancel() }
             val (response, responseBodyString) = try {
                 call.execute().use { response ->
                     response to (response.body?.string() ?: "")

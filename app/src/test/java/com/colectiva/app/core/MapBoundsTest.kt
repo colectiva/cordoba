@@ -57,7 +57,7 @@ class MapBoundsTest {
 
         val visible = visibleDocksWithinBounds(docks, bounds)
 
-        assertEquals(15, visible.size)
+        assertEquals(MapService.MAX_VISIBLE_DOCKS, visible.size)
         assertTrue(visible.any { it.id == 1 })
         assertFalse(visible.any { it.id == 20 })
     }

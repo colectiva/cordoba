@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.colectiva.app.core.MapService
 import com.colectiva.app.models.classic.Dock
 import com.colectiva.app.models.classic.DockRouteCoordinate
 import com.colectiva.app.models.classic.DockRouteRequest
@@ -17,6 +18,9 @@ import com.colectiva.app.services.classic.QueryService
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.StateFlow
+import com.google.android.gms.maps.model.LatLng
+import java.util.concurrent.CancellationException
 import java.time.LocalDate
 import java.time.LocalTime
 import javax.inject.Inject
@@ -31,8 +35,11 @@ data class TripLegGeometry(
 class TripScreenViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val queryService: QueryService,
-    private val dockService: DockService
+    private val dockService: DockService,
+    private val mapService: MapService
 ) : ViewModel() {
+    val userLocation: StateFlow<LatLng?> = mapService.userLocation
+
     var originId: Int = checkNotNull(savedStateHandle["originId"])
         private set
     var destinationId: Int = checkNotNull(savedStateHandle["destinationId"])
@@ -169,7 +176,23 @@ class TripScreenViewModel @Inject constructor(
         originDock = origin
         destinationDock = destination
         clearSelectedTrip()
-        reload()
+        maxTransfers = 0
+        isInitialSearch = true
+        reload(allowAutomaticFallback = true)
+    }
+
+    fun centerOnUserLocation(onError: (String) -> Unit = {}) {
+        viewModelScope.launch {
+            try {
+                if (mapService.centerOnUserLocation() == null) {
+                    onError("No se pudo obtener la ubicación.")
+                }
+            } catch (ex: Exception) {
+                if (ex !is CancellationException) {
+                    onError(ex.message ?: "No se pudo obtener la ubicación.")
+                }
+            }
+        }
     }
 
     private suspend fun loadDocks() {

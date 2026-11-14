@@ -4,6 +4,7 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
+import android.os.CancellationSignal
 import androidx.core.content.ContextCompat
 import com.colectiva.app.models.classic.Dock
 import com.colectiva.app.services.classic.DockService
@@ -24,6 +25,8 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
+import kotlin.math.abs
+import kotlin.math.max
 
 data class MapBounds(
     val south: Double,
@@ -92,6 +95,7 @@ class MapService @Inject constructor(
     private val mutableUserLocation = MutableStateFlow<LatLng?>(null)
     private var viewportLoadJob: Job? = null
     private var viewportLoadGeneration = 0L
+    private var lastRequestedBounds: MapBounds? = null
     val userLocation: StateFlow<LatLng?> = mutableUserLocation
 
     private val scope = kotlinx.coroutines.CoroutineScope(
@@ -115,24 +119,34 @@ class MapService @Inject constructor(
 
     fun updateViewport(bounds: MapBounds) {
         viewport.value = bounds
+        if (lastRequestedBounds?.isEquivalentTo(bounds) == true) return
+        lastRequestedBounds = bounds
+
         val generation = ++viewportLoadGeneration
         viewportLoadJob?.cancel()
+        val cancellationSignal = CancellationSignal()
         viewportLoadJob = scope.launch {
             var receivedDocks: List<Dock>? = null
-            dockService.findNearestDocksOnline(
-                bounds.centerLatitude,
-                bounds.centerLongitude,
-                MAX_VISIBLE_DOCKS
-            )
-                .ok { page -> receivedDocks = page.content }
-                .runAsync()
+            try {
+                dockService.findNearestDocksOnline(
+                    bounds.centerLatitude,
+                    bounds.centerLongitude,
+                    MAX_VISIBLE_DOCKS
+                )
+                    .withCancellation(cancellationSignal)
+                    .ok { page -> receivedDocks = page.content }
+                    .runAsync()
 
-            if (generation == viewportLoadGeneration) {
-                receivedDocks?.let { docks ->
-                    onlineDocks.value = onlineDocks.value + docks.associateBy { it.id }
+                if (generation == viewportLoadGeneration) {
+                    receivedDocks?.let { docks ->
+                        onlineDocks.value = docks.associateBy { it.id }
+                    }
                 }
+            } finally {
+                cancellationSignal.cancel()
             }
         }
+        viewportLoadJob?.invokeOnCompletion { cancellationSignal.cancel() }
     }
 
     suspend fun findNearestDock(
@@ -144,6 +158,28 @@ class MapService @Inject constructor(
             .fatalError { onResult(null) }
             .runAsync()
     }
+
+    private fun MapBounds.isEquivalentTo(other: MapBounds): Boolean {
+        val latitudeSpan = max(north - south, 0.0001)
+        val otherLatitudeSpan = max(other.north - other.south, 0.0001)
+        val longitudeSpan = max(longitudeSpan(), 0.0001)
+        val otherLongitudeSpan = max(other.longitudeSpan(), 0.0001)
+
+        return abs(centerLatitude - other.centerLatitude) <= max(0.001, latitudeSpan * 0.1) &&
+            longitudeDistance(centerLongitude, other.centerLongitude) <=
+            max(0.001, longitudeSpan * 0.1) &&
+            relativeDifference(latitudeSpan, otherLatitudeSpan) <= 0.1 &&
+            relativeDifference(longitudeSpan, otherLongitudeSpan) <= 0.1
+    }
+
+    private fun MapBounds.longitudeSpan(): Double =
+        if (west <= east) east - west else east + 360 - west
+
+    private fun longitudeDistance(first: Double, second: Double): Double =
+        abs((first - second + 540) % 360 - 180)
+
+    private fun relativeDifference(first: Double, second: Double): Double =
+        abs(first - second) / max(first, second)
 
     @SuppressLint("MissingPermission")
     suspend fun centerOnUserLocation(): LatLng? {

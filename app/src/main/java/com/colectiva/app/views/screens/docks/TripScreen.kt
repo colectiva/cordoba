@@ -1,6 +1,7 @@
 package com.colectiva.app.views.screens.docks
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -25,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.CalendarToday
+import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -32,11 +35,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.rememberBottomSheetScaffoldState
 import androidx.compose.material3.rememberStandardBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -63,6 +68,7 @@ import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.JointType
 import com.google.android.gms.maps.model.LatLng
+import com.google.android.gms.maps.model.LatLngBounds
 import com.google.android.gms.maps.model.MapStyleOptions
 import com.google.android.gms.maps.model.Dash
 import com.google.android.gms.maps.model.Gap
@@ -71,6 +77,8 @@ import com.google.android.gms.maps.model.RoundCap
 import com.google.maps.android.compose.GoogleMap
 import com.google.maps.android.compose.MapProperties
 import com.google.maps.android.compose.MapUiSettings
+import com.google.maps.android.compose.MarkerComposable
+import com.google.maps.android.compose.MarkerState
 import com.google.maps.android.compose.Polyline
 import com.google.maps.android.compose.rememberCameraPositionState
 import java.time.Duration
@@ -100,25 +108,33 @@ fun TripScreen(
     val cameraPositionState = rememberCameraPositionState {
         position = CameraPosition.fromLatLngZoom(LatLng(-31.4201, -64.1888), 12f)
     }
+    val userLocation by viewModel.userLocation.collectAsState()
+    var mapLoaded by remember { mutableStateOf(false) }
+
+    LaunchedEffect(mapLoaded, viewModel.originDock, viewModel.destinationDock) {
+        if (!mapLoaded) return@LaunchedEffect
+
+        val docks = listOfNotNull(viewModel.originDock, viewModel.destinationDock)
+        centerMapOnPoints(
+            cameraPositionState = cameraPositionState,
+            points = docks.map { LatLng(it.latitude, it.longitude) }
+        )
+    }
+
+    LaunchedEffect(mapLoaded, viewModel.selectedTrip) {
+        val trip = viewModel.selectedTrip ?: return@LaunchedEffect
+        if (!mapLoaded) return@LaunchedEffect
+
+        centerMapOnPoints(
+            cameraPositionState = cameraPositionState,
+            points = tripRoutePoints(trip, viewModel.geometries)
+        )
+    }
+
     val sheetState = rememberStandardBottomSheetState(
         initialValue = SheetValue.PartiallyExpanded
     )
     val scaffoldState = rememberBottomSheetScaffoldState(bottomSheetState = sheetState)
-    var cameraCentered by remember { mutableStateOf(false) }
-
-    LaunchedEffect(viewModel.originDock, cameraCentered) {
-        val dock = viewModel.originDock ?: return@LaunchedEffect
-        if (!cameraCentered) {
-            cameraPositionState.animate(
-                CameraUpdateFactory.newLatLngZoom(
-                    LatLng(dock.latitude, dock.longitude),
-                    13f
-                )
-            )
-            cameraCentered = true
-        }
-    }
-
     BottomSheetScaffold(
         scaffoldState = scaffoldState,
         sheetPeekHeight = 250.dp,
@@ -150,7 +166,8 @@ fun TripScreen(
                 uiSettings = MapUiSettings(
                     zoomControlsEnabled = false,
                     compassEnabled = true
-                )
+                ),
+                onMapLoaded = { mapLoaded = true }
             ) {
                 val geometryByLeg = viewModel.geometries.associateBy { it.legIndex }
 
@@ -197,12 +214,39 @@ fun TripScreen(
                     )
                 }
 
-                viewModel.selectedTrip?.legs
-                    ?.flatMap { listOf(it.start.dock, it.end.dock) }
-                    ?.distinctBy { it.id }
-                    ?.forEach { dock ->
+                buildList {
+                    viewModel.originDock?.let(::add)
+                    viewModel.destinationDock?.let(::add)
+                    viewModel.selectedTrip?.legs?.forEach { leg ->
+                        add(leg.start.dock)
+                        add(leg.end.dock)
+                    }
+                }
+                    .distinctBy { it.id }
+                    .forEach { dock ->
                         DockMarker(dock = dock, isRouteMarker = true, onClick = {})
                     }
+
+                userLocation?.let { location ->
+                    MarkerComposable(
+                        keys = arrayOf(location),
+                        state = remember(location) { MarkerState(position = location) },
+                        anchor = androidx.compose.ui.geometry.Offset(0.5f, 0.5f),
+                        zIndex = 100f
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(18.dp)
+                                .shadow(4.dp, androidx.compose.foundation.shape.CircleShape)
+                                .background(Color(0xff4285f4), androidx.compose.foundation.shape.CircleShape)
+                                .border(
+                                    3.dp,
+                                    Color.White,
+                                    androidx.compose.foundation.shape.CircleShape
+                                )
+                        )
+                    }
+                }
             }
 
             Box(
@@ -230,7 +274,57 @@ fun TripScreen(
                     )
                 }
             }
+
+            FloatingActionButton(
+                onClick = {
+                    viewModel.centerOnUserLocation()
+                },
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 16.dp, bottom = 266.dp),
+                containerColor = MaterialTheme.colorScheme.surface,
+                contentColor = MaterialTheme.colorScheme.primary
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.MyLocation,
+                    contentDescription = "Centrar en mi ubicación"
+                )
+            }
         }
+    }
+}
+
+private suspend fun centerMapOnPoints(
+    cameraPositionState: com.google.maps.android.compose.CameraPositionState,
+    points: List<LatLng>
+) {
+    if (points.isEmpty()) return
+
+    if (points.size == 1) {
+        cameraPositionState.animate(
+            CameraUpdateFactory.newLatLngZoom(points.first(), 14f)
+        )
+        return
+    }
+
+    val bounds = LatLngBounds.builder()
+    points.forEach(bounds::include)
+    cameraPositionState.animate(
+        CameraUpdateFactory.newLatLngBounds(bounds.build(), 96)
+    )
+}
+
+private fun tripRoutePoints(
+    trip: Trip,
+    geometries: List<com.colectiva.app.viewmodels.screens.TripLegGeometry>
+): List<LatLng> {
+    val geometryByLeg = geometries.associateBy { it.legIndex }
+    return trip.legs.flatMapIndexed { index, leg ->
+        geometryByLeg[index]?.coordinates
+            ?.sortedBy { it.sequence }
+            ?.map { LatLng(it.latitude, it.longitude) }
+            ?.takeIf { it.isNotEmpty() }
+            ?: curvedDockPath(leg.start.dock, leg.end.dock)
     }
 }
 
